@@ -88,6 +88,21 @@ import { SupabaseService } from '../../core/supabase/supabase.service';
     @media (max-width: 768px) {
       .chat-grid {
         grid-template-columns: 1fr;
+        min-height: auto;
+        gap: 0.75rem;
+      }
+      .student-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+      }
+      .student-btn {
+        min-width: 170px;
+        padding: 0.55rem 0.75rem;
+      }
+      .messages-scroll {
+        height: 46dvh;
+        max-height: 46dvh;
       }
     }
   `,

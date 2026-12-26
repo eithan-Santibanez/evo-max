@@ -47,11 +47,18 @@ import { NotificationService } from '../../core/notifications/notification.servi
       font-weight: 500;
       text-decoration: none;
       white-space: nowrap;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-    .nav a.active,
     .nav a:hover {
       background: var(--surface-2);
       color: var(--text);
+    }
+    .nav a.active {
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--primary);
+      border-color: rgba(34, 197, 94, 0.3);
+      font-weight: 600;
     }
     .main {
       padding: 1.5rem;
@@ -61,11 +68,15 @@ import { NotificationService } from '../../core/notifications/notification.servi
     @media (max-width: 768px) {
       .shell {
         grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
       }
       .sidebar {
         border-right: none;
         border-bottom: 1px solid var(--border);
-        padding: 0.85rem 1rem 0.65rem;
+        padding: 0.75rem 1rem 0.65rem;
+        position: sticky;
+        top: 0;
+        z-index: 20;
       }
       .header-top {
         flex-direction: row;

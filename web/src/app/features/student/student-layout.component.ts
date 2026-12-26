@@ -38,8 +38,11 @@ import { NotificationService } from '../../core/notifications/notification.servi
       max-width: 680px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      background: var(--surface);
+      background: rgba(20, 24, 33, 0.95);
+      backdrop-filter: blur(8px);
       border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+      z-index: 20;
     }
     .bottom-nav a {
       text-align: center;
