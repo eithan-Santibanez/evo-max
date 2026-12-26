@@ -28,6 +28,7 @@ create or replace function public.is_trainer()
 returns boolean
 language sql
 security definer
+set search_path = public
 stable
 as $$
   select exists (
@@ -199,7 +200,11 @@ alter table public.notifications enable row level security;
 -- PROFILES
 create policy "Ver propio perfil o entrenador ve todos"
   on public.profiles for select
-  using (auth.uid() = id or public.is_trainer());
+  using (
+    auth.uid() = id
+    or public.is_trainer()
+    or (role = 'trainer' and status = 'active')
+  );
 
 create policy "Actualizar propio perfil o entrenador actualiza cualquiera"
   on public.profiles for update
@@ -212,7 +217,8 @@ create policy "Usuarios autenticados leen ejercicios"
 
 create policy "Solo entrenador gestiona ejercicios"
   on public.exercises for all
-  using (public.is_trainer());
+  using (public.is_trainer())
+  with check (public.is_trainer());
 
 -- ROUTINES
 create policy "Alumno ve sus rutinas o entrenador ve todas"
@@ -221,7 +227,8 @@ create policy "Alumno ve sus rutinas o entrenador ve todas"
 
 create policy "Solo entrenador gestiona rutinas"
   on public.routines for all
-  using (public.is_trainer());
+  using (public.is_trainer())
+  with check (public.is_trainer());
 
 -- ROUTINE DAYS & EXERCISES
 create policy "Ver días de rutinas propias o entrenador ve todos"
@@ -235,7 +242,8 @@ create policy "Ver días de rutinas propias o entrenador ve todos"
 
 create policy "Solo entrenador gestiona días de rutina"
   on public.routine_days for all
-  using (public.is_trainer());
+  using (public.is_trainer())
+  with check (public.is_trainer());
 
 create policy "Ver ejercicios de rutinas propias o entrenador ve todos"
   on public.routine_exercises for select
@@ -249,7 +257,8 @@ create policy "Ver ejercicios de rutinas propias o entrenador ve todos"
 
 create policy "Solo entrenador gestiona ejercicios de rutina"
   on public.routine_exercises for all
-  using (public.is_trainer());
+  using (public.is_trainer())
+  with check (public.is_trainer());
 
 -- WORKOUT LOGS
 create policy "Alumno gestiona sus entrenamientos y entrenador los ve"
