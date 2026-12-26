@@ -14,6 +14,7 @@ export class AuthService {
   readonly session = signal<Session | null>(null);
   readonly profile = signal<Profile | null>(null);
   readonly loading = signal<boolean>(true);
+  readonly recoveryMode = signal<boolean>(false);
 
   readonly isAuthenticated = computed(() => !!this.session());
   readonly isTrainer = computed(
@@ -28,8 +29,13 @@ export class AuthService {
   constructor() {
     this.readyPromise = this.initialize();
 
-    this.supabase.auth.onAuthStateChange(async (_event, session) => {
+    this.supabase.auth.onAuthStateChange(async (event, session) => {
       this.session.set(session);
+      if (event === 'PASSWORD_RECOVERY') {
+        this.recoveryMode.set(true);
+        await this.router.navigateByUrl('/reset-password');
+        return;
+      }
       if (session) {
         await this.loadProfile(session.user.id);
       } else {
@@ -120,8 +126,18 @@ export class AuthService {
 
   async resetPassword(email: string): Promise<{ error: string | null }> {
     const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     });
+    return { error: error ? error.message : null };
+  }
+
+  async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    const { error } = await this.supabase.auth.updateUser({
+      password: newPassword,
+    });
+    if (!error) {
+      this.recoveryMode.set(false);
+    }
     return { error: error ? error.message : null };
   }
 

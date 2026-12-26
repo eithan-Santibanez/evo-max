@@ -83,3 +83,9 @@ Estimación para 1 desarrollador (~20 horas semanales): **8 a 10 semanas**.
 2. Lista inicial de ejercicios con sus enlaces de video (YouTube no listado).
 3. Ejemplos de rutinas reales y lista exacta de medidas corporales a registrar.
 4. 3 a 5 alumnos de confianza para pruebas finales en la semana 9.
+
+---
+
+## 8. Pendientes y Recordatorios Técnicos
+
+* **Mantener Supabase Free activo:** Configurar un ping automático cada 3 días (por ejemplo con GitHub Actions o cron-job.org) cuando estemos más avanzados, para evitar que el proyecto gratuito se pause tras 7 días sin actividad.

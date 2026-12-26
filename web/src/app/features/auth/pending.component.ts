@@ -31,7 +31,7 @@ import { AuthService } from '../../core/auth/auth.service';
           <a
             class="btn btn-primary btn-full"
             style="text-decoration: none;"
-            href="https://wa.me/?text=Hola%2C%20necesito%20activar%20mi%20cuenta%20en%20EVOX%20Training."
+            href="https://wa.me/56979944121?text=Hola%2C%20necesito%20activar%20mi%20cuenta%20en%20EVOX%20Training."
             target="_blank"
             rel="noopener noreferrer"
           >

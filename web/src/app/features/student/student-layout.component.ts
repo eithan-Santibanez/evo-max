@@ -37,7 +37,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
       width: 100%;
       max-width: 680px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       background: var(--surface);
       border-top: 1px solid var(--border);
     }
@@ -102,6 +102,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
         <a routerLink="/student/routine" routerLinkActive="active">Mi Rutina</a>
         <a routerLink="/student/progress" routerLinkActive="active">Progreso</a>
         <a routerLink="/student/chat" routerLinkActive="active">Chat</a>
+        <a routerLink="/student/profile" routerLinkActive="active">Perfil</a>
       </nav>
     </div>
   `,

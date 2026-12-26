@@ -15,6 +15,13 @@ export const routes: Routes = [
       import('./features/auth/register.component').then((m) => m.RegisterComponent),
   },
   {
+    path: 'reset-password',
+    loadComponent: () =>
+      import('./features/auth/reset-password.component').then(
+        (m) => m.ResetPasswordComponent
+      ),
+  },
+  {
     path: 'pending',
     canActivate: [authGuard],
     loadComponent: () =>
@@ -86,6 +93,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/student/student-chat.component').then(
             (m) => m.StudentChatComponent
+          ),
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./features/student/student-profile.component').then(
+            (m) => m.StudentProfileComponent
           ),
       },
       { path: '', redirectTo: 'routine', pathMatch: 'full' },
