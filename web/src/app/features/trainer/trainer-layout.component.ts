@@ -1,11 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 
 @Component({
   selector: 'app-trainer-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
   styles: `
     .shell {
       min-height: 100dvh;
@@ -77,14 +79,38 @@ import { AuthService } from '../../core/auth/auth.service';
           </nav>
         </div>
 
-        <button
-          class="btn btn-secondary btn-full"
-          type="button"
-          style="margin-top: 1rem;"
-          (click)="auth.signOut()"
-        >
-          Cerrar sesión
-        </button>
+        <div style="display: grid; gap: 0.5rem; margin-top: 1rem;">
+          <button class="btn btn-secondary btn-full" type="button" (click)="toggleNotifications()">
+            Avisos
+            @if (notifService.unreadCount() > 0) {
+              <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
+            }
+          </button>
+
+          @if (showNotifs()) {
+            <div class="card" style="padding: 0.75rem; max-height: 220px; overflow-y: auto; font-size: 0.8rem;">
+              @if (notifService.notifications().length === 0) {
+                <span class="muted">Sin avisos recientes.</span>
+              } @else {
+                @for (n of notifService.notifications(); track n.id) {
+                  <div style="padding: 0.4rem 0; border-bottom: 1px solid var(--border);">
+                    <div style="font-weight: 600;">{{ n.title }}</div>
+                    @if (n.body) {
+                      <div class="muted">{{ n.body }}</div>
+                    }
+                    <div class="muted" style="font-size: 0.7rem;">
+                      {{ n.created_at | date: 'dd/MM HH:mm' }}
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          }
+
+          <button class="btn btn-secondary btn-full" type="button" (click)="auth.signOut()">
+            Cerrar sesión
+          </button>
+        </div>
       </aside>
 
       <main class="main">
@@ -93,6 +119,20 @@ import { AuthService } from '../../core/auth/auth.service';
     </div>
   `,
 })
-export class TrainerLayoutComponent {
+export class TrainerLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly notifService = inject(NotificationService);
+  readonly showNotifs = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    await this.notifService.init();
+  }
+
+  async toggleNotifications(): Promise<void> {
+    const next = !this.showNotifs();
+    this.showNotifs.set(next);
+    if (next) {
+      await this.notifService.markAllRead();
+    }
+  }
 }

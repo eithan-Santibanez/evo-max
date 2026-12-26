@@ -1,11 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { NotificationService } from '../../core/notifications/notification.service';
 
 @Component({
   selector: 'app-student-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
   styles: `
     .student-shell {
       min-height: 100dvh;
@@ -61,8 +63,36 @@ import { AuthService } from '../../core/auth/auth.service';
             <div class="muted" style="font-size: 0.78rem;">{{ auth.profile()?.full_name }}</div>
           </div>
         </div>
-        <button class="btn btn-secondary" type="button" (click)="auth.signOut()">Salir</button>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <button class="btn btn-secondary" type="button" (click)="toggleNotifications()">
+            Avisos
+            @if (notifService.unreadCount() > 0) {
+              <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
+            }
+          </button>
+          <button class="btn btn-secondary" type="button" (click)="auth.signOut()">Salir</button>
+        </div>
       </header>
+
+      @if (showNotifs()) {
+        <div class="card" style="margin: 0.75rem 1.25rem 0; max-height: 220px; overflow-y: auto; font-size: 0.82rem;">
+          @if (notifService.notifications().length === 0) {
+            <span class="muted">Sin avisos recientes.</span>
+          } @else {
+            @for (n of notifService.notifications(); track n.id) {
+              <div style="padding: 0.45rem 0; border-bottom: 1px solid var(--border);">
+                <div style="font-weight: 600;">{{ n.title }}</div>
+                @if (n.body) {
+                  <div class="muted">{{ n.body }}</div>
+                }
+                <div class="muted" style="font-size: 0.72rem;">
+                  {{ n.created_at | date: 'dd/MM HH:mm' }}
+                </div>
+              </div>
+            }
+          }
+        </div>
+      }
 
       <main class="content">
         <router-outlet />
@@ -76,6 +106,20 @@ import { AuthService } from '../../core/auth/auth.service';
     </div>
   `,
 })
-export class StudentLayoutComponent {
+export class StudentLayoutComponent implements OnInit {
   readonly auth = inject(AuthService);
+  readonly notifService = inject(NotificationService);
+  readonly showNotifs = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    await this.notifService.init();
+  }
+
+  async toggleNotifications(): Promise<void> {
+    const next = !this.showNotifs();
+    this.showNotifs.set(next);
+    if (next) {
+      await this.notifService.markAllRead();
+    }
+  }
 }
