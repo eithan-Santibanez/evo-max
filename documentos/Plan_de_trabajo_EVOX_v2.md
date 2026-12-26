@@ -89,3 +89,4 @@ Estimación para 1 desarrollador (~20 horas semanales): **8 a 10 semanas**.
 ## 8. Pendientes y Recordatorios Técnicos
 
 * **Mantener Supabase Free activo:** Configurar un ping automático cada 3 días (por ejemplo con GitHub Actions o cron-job.org) cuando estemos más avanzados, para evitar que el proyecto gratuito se pause tras 7 días sin actividad.
+* **SMTP propio para correos (antes de lanzar con alumnos):** Configurar un SMTP gratuito (ej. Resend o Brevo) en Supabase (*Authentication → SMTP Settings*) para evitar el límite de 2 correos/hora del servidor por defecto.

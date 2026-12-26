@@ -22,6 +22,18 @@ import { NotificationService } from '../../core/notifications/notification.servi
       flex-direction: column;
       justify-content: space-between;
     }
+    .header-top {
+      display: flex;
+      flex-direction: column;
+    }
+    .mobile-actions {
+      display: none;
+    }
+    .desktop-actions {
+      display: grid;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
     .nav {
       display: flex;
       flex-direction: column;
@@ -34,6 +46,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
       color: var(--text-muted);
       font-weight: 500;
       text-decoration: none;
+      white-space: nowrap;
     }
     .nav a.active,
     .nav a:hover {
@@ -52,10 +65,44 @@ import { NotificationService } from '../../core/notifications/notification.servi
       .sidebar {
         border-right: none;
         border-bottom: 1px solid var(--border);
+        padding: 0.85rem 1rem 0.65rem;
+      }
+      .header-top {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+      .brand {
+        margin-bottom: 0;
+      }
+      .mobile-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .mobile-actions .btn {
+        padding: 0.45rem 0.7rem;
+        font-size: 0.8rem;
+      }
+      .desktop-actions {
+        display: none;
       }
       .nav {
         flex-direction: row;
-        flex-wrap: wrap;
+        overflow-x: auto;
+        margin-top: 0.75rem;
+        gap: 0.35rem;
+        padding-bottom: 0.15rem;
+      }
+      .nav a {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.86rem;
+        flex: 1;
+        text-align: center;
+      }
+      .main {
+        padding: 1rem;
       }
     }
   `,
@@ -63,11 +110,23 @@ import { NotificationService } from '../../core/notifications/notification.servi
     <div class="shell">
       <aside class="sidebar">
         <div>
-          <div class="brand">
-            <div class="brand-badge">EX</div>
-            <div>
-              <div class="brand-name">EVOX Entrenador</div>
-              <div class="muted" style="font-size: 0.78rem;">{{ auth.profile()?.full_name }}</div>
+          <div class="header-top">
+            <div class="brand">
+              <div class="brand-badge">EX</div>
+              <div>
+                <div class="brand-name">EVOX Entrenador</div>
+                <div class="muted" style="font-size: 0.78rem;">{{ auth.profile()?.full_name }}</div>
+              </div>
+            </div>
+
+            <div class="mobile-actions">
+              <button class="btn btn-secondary" type="button" (click)="toggleNotifications()">
+                Avisos
+                @if (notifService.unreadCount() > 0) {
+                  <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
+                }
+              </button>
+              <button class="btn btn-secondary" type="button" (click)="auth.signOut()">Salir</button>
             </div>
           </div>
 
@@ -77,18 +136,12 @@ import { NotificationService } from '../../core/notifications/notification.servi
             <a routerLink="/trainer/routines" routerLinkActive="active">Rutinas</a>
             <a routerLink="/trainer/messages" routerLinkActive="active">Mensajes</a>
           </nav>
-        </div>
-
-        <div style="display: grid; gap: 0.5rem; margin-top: 1rem;">
-          <button class="btn btn-secondary btn-full" type="button" (click)="toggleNotifications()">
-            Avisos
-            @if (notifService.unreadCount() > 0) {
-              <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
-            }
-          </button>
 
           @if (showNotifs()) {
-            <div class="card" style="padding: 0.75rem; max-height: 220px; overflow-y: auto; font-size: 0.8rem;">
+            <div
+              class="card"
+              style="margin-top: 0.65rem; padding: 0.75rem; max-height: 220px; overflow-y: auto; font-size: 0.8rem;"
+            >
               @if (notifService.notifications().length === 0) {
                 <span class="muted">Sin avisos recientes.</span>
               } @else {
@@ -106,6 +159,15 @@ import { NotificationService } from '../../core/notifications/notification.servi
               }
             </div>
           }
+        </div>
+
+        <div class="desktop-actions">
+          <button class="btn btn-secondary btn-full" type="button" (click)="toggleNotifications()">
+            Avisos
+            @if (notifService.unreadCount() > 0) {
+              <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
+            }
+          </button>
 
           <button class="btn btn-secondary btn-full" type="button" (click)="auth.signOut()">
             Cerrar sesión
