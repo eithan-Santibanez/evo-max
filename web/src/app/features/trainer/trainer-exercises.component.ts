@@ -192,10 +192,25 @@ import { getYouTubeEmbedUrl } from '../../core/utils/youtube.util';
             </div>
 
             <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
-              <button class="btn btn-secondary" type="button" style="flex: 1;" (click)="edit(ex)">
-                Editar
-              </button>
-              <button class="btn btn-danger" type="button" (click)="remove(ex)">Eliminar</button>
+              @if (confirmDeleteId() === ex.id) {
+                <button class="btn btn-danger" type="button" style="flex: 1;" (click)="remove(ex)">
+                  ¿Confirmar eliminar?
+                </button>
+                <button
+                  class="btn btn-secondary"
+                  type="button"
+                  (click)="confirmDeleteId.set(null)"
+                >
+                  Cancelar
+                </button>
+              } @else {
+                <button class="btn btn-secondary" type="button" style="flex: 1;" (click)="edit(ex)">
+                  Editar
+                </button>
+                <button class="btn btn-danger" type="button" (click)="confirmDeleteId.set(ex.id)">
+                  Eliminar
+                </button>
+              }
             </div>
           </div>
         }
@@ -214,6 +229,7 @@ export class TrainerExercisesComponent implements OnInit {
   readonly saving = signal(false);
   readonly showForm = signal(false);
   readonly editingId = signal<string | null>(null);
+  readonly confirmDeleteId = signal<string | null>(null);
   readonly errorMsg = signal<string | null>(null);
 
   readonly searchTerm = signal('');
@@ -340,7 +356,7 @@ export class TrainerExercisesComponent implements OnInit {
   }
 
   async remove(ex: Exercise): Promise<void> {
-    if (!confirm(`¿Eliminar el ejercicio "${ex.name}"?`)) return;
+    this.confirmDeleteId.set(null);
     const { error } = await this.supabase.from('exercises').delete().eq('id', ex.id);
     if (error) {
       this.errorMsg.set(

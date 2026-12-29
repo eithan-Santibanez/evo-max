@@ -159,7 +159,12 @@ interface DraftDay {
                   title="Descanso (seg)"
                   placeholder="Seg"
                 />
-                <button class="btn btn-danger" type="button" (click)="removeExercise(dIdx, eIdx)">
+                <button
+                  class="btn btn-danger"
+                  type="button"
+                  aria-label="Quitar ejercicio"
+                  (click)="removeExercise(dIdx, eIdx)"
+                >
                   ×
                 </button>
               </div>
@@ -225,14 +230,55 @@ interface DraftDay {
                     {{ r.is_active ? 'Pausar' : 'Activar' }}
                   </button>
                 }
-                <button class="btn btn-secondary" type="button" (click)="duplicatePrompt(r)">
+                <button class="btn btn-secondary" type="button" (click)="openDuplicate(r.id)">
                   Duplicar
                 </button>
-                <button class="btn btn-danger" type="button" (click)="deleteRoutine(r)">
-                  Eliminar
-                </button>
+                @if (confirmDeleteId() === r.id) {
+                  <button class="btn btn-danger" type="button" (click)="deleteRoutine(r)">
+                    ¿Confirmar?
+                  </button>
+                  <button
+                    class="btn btn-secondary"
+                    type="button"
+                    (click)="confirmDeleteId.set(null)"
+                  >
+                    Cancelar
+                  </button>
+                } @else {
+                  <button class="btn btn-danger" type="button" (click)="confirmDeleteId.set(r.id)">
+                    Eliminar
+                  </button>
+                }
               </div>
             </div>
+
+            @if (duplicatingId() === r.id) {
+              <div
+                style="margin-top: 0.85rem; padding: 0.85rem; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;"
+              >
+                <span style="font-size: 0.86rem; font-weight: 600;">Duplicar para:</span>
+                <select
+                  [(ngModel)]="duplicateTargetStudentId"
+                  style="flex: 1; min-width: 180px; padding: 0.5rem 0.65rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text);"
+                >
+                  <option value="">Plantilla sin alumno</option>
+                  @for (s of students(); track s.id) {
+                    <option [value]="s.id">{{ s.full_name }}</option>
+                  }
+                </select>
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  [disabled]="saving()"
+                  (click)="confirmDuplicate(r)"
+                >
+                  Confirmar copia
+                </button>
+                <button class="btn btn-secondary" type="button" (click)="duplicatingId.set(null)">
+                  Cancelar
+                </button>
+              </div>
+            }
 
             @if (r.routine_days?.length) {
               <div style="margin-top: 0.9rem; display: grid; gap: 0.5rem;">
@@ -260,12 +306,15 @@ export class TrainerRoutinesComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly showBuilder = signal(false);
+  readonly duplicatingId = signal<string | null>(null);
+  readonly confirmDeleteId = signal<string | null>(null);
   readonly errorMsg = signal<string | null>(null);
   readonly successMsg = signal<string | null>(null);
 
   draftTitle = '';
   draftGoal = '';
   draftStudentId = '';
+  duplicateTargetStudentId = '';
   readonly draftDays = signal<DraftDay[]>([
     { name: 'Día 1 - Entrenamiento', notes: '', exercises: [] },
   ]);
@@ -482,17 +531,14 @@ export class TrainerRoutinesComponent implements OnInit {
     );
   }
 
-  async duplicatePrompt(r: Routine): Promise<void> {
-    const studentList = this.students();
-    const hint = studentList.map((s, i) => `${i + 1}. ${s.full_name}`).join('\n');
-    const answer = prompt(
-      `Duplicar "${r.title}".\nEscribe el número del alumno destino (o deja vacío para copiar como plantilla):\n${hint}`
-    );
-    if (answer === null) return;
+  openDuplicate(routineId: string): void {
+    this.duplicatingId.update((curr) => (curr === routineId ? null : routineId));
+    this.duplicateTargetStudentId = '';
+  }
 
-    const idx = Number(answer.trim()) - 1;
-    const targetStudent =
-      answer.trim() && !Number.isNaN(idx) && studentList[idx] ? studentList[idx].id : null;
+  async confirmDuplicate(r: Routine): Promise<void> {
+    const targetStudent = this.duplicateTargetStudentId || null;
+    this.saving.set(true);
 
     const { data: newR, error: rErr } = await this.supabase
       .from('routines')
@@ -508,6 +554,7 @@ export class TrainerRoutinesComponent implements OnInit {
       .single();
 
     if (rErr || !newR) {
+      this.saving.set(false);
       this.errorMsg.set(rErr?.message ?? 'Error al duplicar rutina.');
       return;
     }
@@ -540,12 +587,14 @@ export class TrainerRoutinesComponent implements OnInit {
       }
     }
 
+    this.saving.set(false);
+    this.duplicatingId.set(null);
     this.successMsg.set('Rutina duplicada correctamente.');
     await this.loadRoutines();
   }
 
   async deleteRoutine(r: Routine): Promise<void> {
-    if (!confirm(`¿Eliminar la rutina "${r.title}"?`)) return;
+    this.confirmDeleteId.set(null);
     const { error } = await this.supabase.from('routines').delete().eq('id', r.id);
     if (error) {
       this.errorMsg.set(error.message);

@@ -56,14 +56,34 @@ import { SupabaseService } from '../../core/supabase/supabase.service';
         En cumplimiento con la Ley 21.719, puedes eliminar permanentemente tu cuenta junto con tu
         historial de entrenamientos, medidas y mensajes. Esta acción no se puede deshacer.
       </p>
-      <button
-        class="btn btn-danger btn-full"
-        type="button"
-        [disabled]="deleting()"
-        (click)="deleteAccount()"
-      >
-        {{ deleting() ? 'Eliminando cuenta...' : 'Eliminar mi cuenta y datos' }}
-      </button>
+      @if (!confirmingDelete()) {
+        <button
+          class="btn btn-danger btn-full"
+          type="button"
+          (click)="confirmingDelete.set(true)"
+        >
+          Eliminar mi cuenta y datos
+        </button>
+      } @else {
+        <div style="display: flex; gap: 0.6rem;">
+          <button
+            class="btn btn-danger btn-full"
+            type="button"
+            [disabled]="deleting()"
+            (click)="deleteAccount()"
+          >
+            {{ deleting() ? 'Eliminando...' : 'Sí, eliminar permanentemente' }}
+          </button>
+          <button
+            class="btn btn-secondary btn-full"
+            type="button"
+            [disabled]="deleting()"
+            (click)="confirmingDelete.set(false)"
+          >
+            Cancelar
+          </button>
+        </div>
+      }
     </div>
   `,
 })
@@ -74,6 +94,7 @@ export class StudentProfileComponent implements OnInit {
 
   readonly saving = signal(false);
   readonly deleting = signal(false);
+  readonly confirmingDelete = signal(false);
   readonly errorMsg = signal<string | null>(null);
   readonly successMsg = signal<string | null>(null);
 
@@ -127,11 +148,6 @@ export class StudentProfileComponent implements OnInit {
   }
 
   async deleteAccount(): Promise<void> {
-    const ok = confirm(
-      '¿Estás seguro? Se eliminarán permanentemente tu cuenta, rutinas, entrenamientos, medidas y mensajes.'
-    );
-    if (!ok) return;
-
     this.deleting.set(true);
     this.errorMsg.set(null);
 

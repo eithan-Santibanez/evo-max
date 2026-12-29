@@ -111,7 +111,7 @@ export class RegisterComponent {
 
     if (needsConfirmation) {
       this.successMsg.set(
-        'Cuenta creada. Revisa tu correo para confirmar tu cuenta y espera la aprobación de tu entrenador.'
+        'Cuenta creada. Revisa tu correo (y la carpeta de Spam si no lo ves) para confirmar tu cuenta y espera la aprobación de tu entrenador.'
       );
       this.form.reset();
     }

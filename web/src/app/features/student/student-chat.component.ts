@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../../core/auth/auth.service';
@@ -75,7 +75,7 @@ import { SupabaseService } from '../../core/supabase/supabase.service';
           {{ trainerName }}
         </div>
 
-        <div class="messages-scroll">
+        <div #messagesContainer class="messages-scroll">
           @if (messages().length === 0) {
             <div class="muted" style="margin: auto; font-size: 0.88rem;">
               Escribe un mensaje para iniciar la conversación.
@@ -114,12 +114,25 @@ export class StudentChatComponent implements OnInit, OnDestroy {
   readonly messages = signal<ChatMessage[]>([]);
   readonly loading = signal(true);
   readonly sending = signal(false);
+  readonly messagesContainer = viewChild<ElementRef<HTMLDivElement>>('messagesContainer');
 
   draft = '';
   myId = '';
   trainerId: string | null = null;
   trainerName = 'Entrenador';
   private channel: RealtimeChannel | null = null;
+
+  constructor() {
+    effect(() => {
+      this.messages();
+      queueMicrotask(() => {
+        const el = this.messagesContainer()?.nativeElement;
+        if (el) {
+          el.scrollTop = el.scrollHeight;
+        }
+      });
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     this.myId = this.auth.session()?.user.id ?? '';
@@ -170,6 +183,12 @@ export class StudentChatComponent implements OnInit, OnDestroy {
             this.messages.update((curr) =>
               curr.some((m) => m.id === msg.id) ? curr : [...curr, msg]
             );
+            if (msg.receiver_id === this.myId && !msg.is_read) {
+              void this.supabase
+                .from('messages')
+                .update({ is_read: true })
+                .eq('id', msg.id);
+            }
           }
         }
       )

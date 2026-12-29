@@ -102,7 +102,9 @@ export class LoginComponent {
     if (error) {
       this.errorMsg.set(error);
     } else {
-      this.infoMsg.set('Si el correo existe, te enviamos un enlace para restablecer tu clave.');
+      this.infoMsg.set(
+        'Si el correo existe, te enviamos un enlace para restablecer tu clave. Revisa también tu carpeta de Spam si no lo encuentras.'
+      );
     }
   }
 }

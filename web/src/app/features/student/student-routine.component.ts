@@ -158,7 +158,7 @@ interface SetDraft {
                     <span>Reps realizadas</span>
                     <span>Carga (kg)</span>
                   </div>
-                  @for (s of setsForExercise(ex.exercise_id); track s.set_number) {
+                  @for (s of setsByExercise[ex.exercise_id]; track s.set_number) {
                     <div class="set-row">
                       <span class="muted" style="font-size: 0.85rem;">#{{ s.set_number }}</span>
                       <input type="number" min="0" [(ngModel)]="s.reps_done" />
@@ -304,6 +304,7 @@ export class StudentRoutineComponent implements OnInit {
   readonly successMsg = signal<string | null>(null);
 
   draftSets: SetDraft[] = [];
+  setsByExercise: Record<string, SetDraft[]> = {};
   sessionDuration: number | null = 45;
   sessionNotes = '';
 
@@ -344,30 +345,31 @@ export class StudentRoutineComponent implements OnInit {
     if (!day?.routine_exercises?.length) return;
 
     const sets: SetDraft[] = [];
+    const grouped: Record<string, SetDraft[]> = {};
     for (const item of day.routine_exercises) {
       const parsedReps = parseInt(item.target_reps, 10);
       const defaultReps = Number.isNaN(parsedReps) ? 10 : parsedReps;
       const defaultWeight = item.target_weight_kg ?? 0;
 
+      grouped[item.exercise_id] = [];
       for (let s = 1; s <= item.target_sets; s++) {
-        sets.push({
+        const draft: SetDraft = {
           exercise_id: item.exercise_id,
           exercise_name: item.exercise?.name ?? 'Ejercicio',
           set_number: s,
           reps_done: defaultReps,
           weight_kg: defaultWeight,
-        });
+        };
+        sets.push(draft);
+        grouped[item.exercise_id].push(draft);
       }
     }
     this.draftSets = sets;
+    this.setsByExercise = grouped;
     this.sessionNotes = '';
     this.successMsg.set(null);
     this.errorMsg.set(null);
     this.loggingMode.set(true);
-  }
-
-  setsForExercise(exerciseId: string): SetDraft[] {
-    return this.draftSets.filter((s) => s.exercise_id === exerciseId);
   }
 
   async saveWorkout(): Promise<void> {
@@ -469,7 +471,7 @@ export class StudentRoutineComponent implements OnInit {
   private async loadRecentLogs(userId: string): Promise<void> {
     const { data } = await this.supabase
       .from('workout_logs')
-      .select('*, routine_day:routine_days(id, name), workout_set_logs(*)')
+      .select('*, routine_day:routine_days(id, name), workout_set_logs(id)')
       .eq('student_id', userId)
       .order('performed_at', { ascending: false })
       .limit(5);

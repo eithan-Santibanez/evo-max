@@ -23,38 +23,44 @@ import { AuthService } from '../../core/auth/auth.service';
           Ingresa tu nueva contraseña para acceder a tu cuenta.
         </p>
 
-        @if (errorMsg()) {
-          <div class="alert alert-error">{{ errorMsg() }}</div>
-        }
-        @if (successMsg()) {
-          <div class="alert alert-success">{{ successMsg() }}</div>
-        }
-
-        <form [formGroup]="form" (ngSubmit)="onSubmit()">
-          <div class="field">
-            <label for="new-pass">Nueva contraseña</label>
-            <input
-              id="new-pass"
-              type="password"
-              formControlName="password"
-              placeholder="Mínimo 6 caracteres"
-            />
+        @if (!auth.isAuthenticated() && !auth.loading()) {
+          <div class="alert alert-error">
+            Este enlace expiró o no es válido. Solicita uno nuevo desde el inicio de sesión.
           </div>
+        } @else {
+          @if (errorMsg()) {
+            <div class="alert alert-error">{{ errorMsg() }}</div>
+          }
+          @if (successMsg()) {
+            <div class="alert alert-success">{{ successMsg() }}</div>
+          }
 
-          <div class="field">
-            <label for="confirm-pass">Confirmar contraseña</label>
-            <input
-              id="confirm-pass"
-              type="password"
-              formControlName="confirm"
-              placeholder="Repite la contraseña"
-            />
-          </div>
+          <form [formGroup]="form" (ngSubmit)="onSubmit()">
+            <div class="field">
+              <label for="new-pass">Nueva contraseña</label>
+              <input
+                id="new-pass"
+                type="password"
+                formControlName="password"
+                placeholder="Mínimo 6 caracteres"
+              />
+            </div>
 
-          <button class="btn btn-primary btn-full" type="submit" [disabled]="saving()">
-            {{ saving() ? 'Guardando...' : 'Guardar nueva contraseña' }}
-          </button>
-        </form>
+            <div class="field">
+              <label for="confirm-pass">Confirmar contraseña</label>
+              <input
+                id="confirm-pass"
+                type="password"
+                formControlName="confirm"
+                placeholder="Repite la contraseña"
+              />
+            </div>
+
+            <button class="btn btn-primary btn-full" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Guardando...' : 'Guardar nueva contraseña' }}
+            </button>
+          </form>
+        }
 
         <p class="muted" style="text-align: center; margin: 1rem 0 0; font-size: 0.85rem;">
           <a routerLink="/login">Volver al inicio de sesión</a>
@@ -65,7 +71,7 @@ import { AuthService } from '../../core/auth/auth.service';
 })
 export class ResetPasswordComponent {
   private readonly fb = inject(FormBuilder);
-  private readonly auth = inject(AuthService);
+  readonly auth = inject(AuthService);
 
   readonly saving = signal(false);
   readonly errorMsg = signal<string | null>(null);
