@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angula
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../auth/auth.service';
 import { AppNotification } from '../models/training.model';
+import { PreferencesService } from '../services/preferences.service';
 import { SupabaseService } from '../supabase/supabase.service';
 
 @Injectable({
@@ -10,10 +11,13 @@ import { SupabaseService } from '../supabase/supabase.service';
 export class NotificationService implements OnDestroy {
   private readonly supabase = inject(SupabaseService).client;
   private readonly auth = inject(AuthService);
+  private readonly preferences = inject(PreferencesService);
 
   readonly notifications = signal<AppNotification[]>([]);
-  readonly unreadCount = computed(
-    () => this.notifications().filter((n) => !n.is_read).length
+  readonly unreadCount = computed(() =>
+    this.preferences.inAppNotifications()
+      ? this.notifications().filter((n) => !n.is_read).length
+      : 0
   );
 
   private channel: RealtimeChannel | null = null;

@@ -18,6 +18,7 @@ create table public.profiles (
   status text not null check (status in ('pending', 'active', 'inactive')) default 'pending',
   phone text,
   birth_date date,
+  avatar_url text,
   privacy_accepted_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -87,15 +88,15 @@ create trigger on_profile_protect_role_status
   before update on public.profiles
   for each row execute function public.protect_profile_role_status();
 
--- RPC segura para que alumnos obtengan solo id y nombre de entrenadores activos
+-- RPC segura para que alumnos obtengan solo id, nombre y foto de entrenadores activos
 create or replace function public.get_active_trainers()
-returns table (id uuid, full_name text)
+returns table (id uuid, full_name text, avatar_url text)
 language sql
 security definer
 set search_path = public
 stable
 as $$
-  select p.id, p.full_name
+  select p.id, p.full_name, p.avatar_url
   from public.profiles p
   where p.role = 'trainer'
     and p.status = 'active'
@@ -517,3 +518,40 @@ create index idx_workout_logs_student on public.workout_logs(student_id, perform
 create index idx_measurements_student on public.body_measurements(student_id, measured_at desc);
 create index idx_messages_participants on public.messages(sender_id, receiver_id, created_at desc);
 create index idx_notifications_user on public.notifications(user_id, is_read, created_at desc);
+
+-- ============================================================================
+-- STORAGE: AVATARES DE PERFIL
+-- ============================================================================
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;
+
+create policy "Avatares visibles públicamente"
+  on storage.objects for select
+  using (bucket_id = 'avatars');
+
+create policy "Usuario sube su propio avatar"
+  on storage.objects for insert
+  with check (
+    bucket_id = 'avatars'
+    and auth.role() = 'authenticated'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy "Usuario actualiza su propio avatar"
+  on storage.objects for update
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+create policy "Usuario elimina su propio avatar"
+  on storage.objects for delete
+  using (
+    bucket_id = 'avatars'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

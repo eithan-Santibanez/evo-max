@@ -9,6 +9,7 @@ export interface Profile {
   status: UserStatus;
   phone: string | null;
   birth_date: string | null;
+  avatar_url: string | null;
   privacy_accepted_at: string | null;
   created_at: string;
   updated_at: string;

@@ -13,11 +13,12 @@ import { FormsModule } from '@angular/forms';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { ChatMessage } from '../../core/models/training.model';
 import { ChatService } from '../../core/services/chat.service';
+import { AvatarComponent } from '../avatar/avatar.component';
 
 @Component({
   selector: 'app-chat-thread',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule, DatePipe, AvatarComponent],
   styles: `
     .chat-box {
       display: flex;
@@ -78,8 +79,16 @@ import { ChatService } from '../../core/services/chat.service';
   `,
   template: `
     <div class="chat-box">
-      <div style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); font-weight: 600;">
-        {{ peerName() }}
+      <div
+        style="padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.65rem;"
+      >
+        <app-avatar [name]="peerName()" [avatarUrl]="peerAvatarUrl()" size="sm" />
+        <div>
+          <div style="font-weight: 600;">{{ peerName() }}</div>
+          @if (peerRoleLabel()) {
+            <div class="muted" style="font-size: 0.75rem;">{{ peerRoleLabel() }}</div>
+          }
+        </div>
       </div>
 
       <div #messagesContainer class="messages-scroll">
@@ -118,6 +127,8 @@ export class ChatThreadComponent implements OnDestroy {
   readonly myId = input.required<string>();
   readonly peerId = input.required<string>();
   readonly peerName = input.required<string>();
+  readonly peerAvatarUrl = input<string | null | undefined>(null);
+  readonly peerRoleLabel = input<string | null>(null);
   readonly notificationTitle = input.required<string>();
 
   readonly messages = signal<ChatMessage[]>([]);

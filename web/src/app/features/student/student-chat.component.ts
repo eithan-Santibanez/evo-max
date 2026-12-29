@@ -19,6 +19,8 @@ import { ChatThreadComponent } from '../../shared/chat-thread/chat-thread.compon
         [myId]="myId()"
         [peerId]="trainerId()!"
         [peerName]="trainerName()"
+        [peerAvatarUrl]="trainerAvatarUrl()"
+        peerRoleLabel="Entrenador"
         [notificationTitle]="'Mensaje de ' + (auth.profile()?.full_name ?? 'Alumno')"
       />
     }
@@ -32,6 +34,7 @@ export class StudentChatComponent implements OnInit {
   readonly myId = signal('');
   readonly trainerId = signal<string | null>(null);
   readonly trainerName = signal('Entrenador');
+  readonly trainerAvatarUrl = signal<string | null>(null);
 
   async ngOnInit(): Promise<void> {
     this.myId.set(this.auth.session()?.user.id ?? '');
@@ -39,6 +42,7 @@ export class StudentChatComponent implements OnInit {
     if (trainers[0]) {
       this.trainerId.set(trainers[0].id);
       this.trainerName.set(trainers[0].full_name);
+      this.trainerAvatarUrl.set(trainers[0].avatar_url);
     }
     this.loading.set(false);
   }

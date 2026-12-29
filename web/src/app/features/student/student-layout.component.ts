@@ -3,11 +3,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/notifications/notification.service';
+import { AvatarComponent } from '../../shared/avatar/avatar.component';
 
 @Component({
   selector: 'app-student-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe, AvatarComponent],
   styles: `
     .student-shell {
       min-height: 100dvh;
@@ -20,14 +21,18 @@ import { NotificationService } from '../../core/notifications/notification.servi
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 1rem 1.25rem;
+      gap: 0.5rem;
+      padding: 0.85rem 1.15rem;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
     .content {
       flex: 1;
       padding: 1.25rem;
-      padding-bottom: 5rem;
+      padding-bottom: 5.5rem;
     }
     .bottom-nav {
       position: fixed;
@@ -38,7 +43,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
       max-width: 680px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      background: rgba(20, 24, 33, 0.95);
+      background: var(--nav-glass);
       backdrop-filter: blur(8px);
       border-top: 1px solid var(--border);
       padding-bottom: env(safe-area-inset-bottom);
@@ -59,21 +64,53 @@ import { NotificationService } from '../../core/notifications/notification.servi
   template: `
     <div class="student-shell">
       <header class="topbar">
-        <div class="brand" style="margin: 0;">
-          <div class="brand-badge">EX</div>
-          <div>
-            <div class="brand-name" style="font-size: 1rem;">EVOX Training</div>
-            <div class="muted" style="font-size: 0.78rem;">{{ auth.profile()?.full_name }}</div>
+        <div class="brand" style="margin: 0; min-width: 0;">
+          <app-avatar
+            [name]="auth.profile()?.full_name ?? 'Alumno'"
+            [avatarUrl]="auth.profile()?.avatar_url"
+            size="sm"
+          />
+          <div style="min-width: 0;">
+            <div class="brand-name" style="font-size: 0.98rem;">EVOX Training</div>
+            <div
+              class="muted"
+              style="font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+            >
+              {{ auth.profile()?.full_name }}
+            </div>
           </div>
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <button class="btn btn-secondary" type="button" (click)="toggleNotifications()">
+        <div style="display: flex; gap: 0.45rem; align-items: center;">
+          <button
+            class="btn btn-secondary"
+            type="button"
+            style="padding: 0.48rem 0.75rem; font-size: 0.84rem;"
+            (click)="toggleNotifications()"
+          >
             Avisos
             @if (notifService.unreadCount() > 0) {
               <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
             }
           </button>
-          <button class="btn btn-secondary" type="button" (click)="auth.signOut()">Salir</button>
+          <a
+            class="icon-btn"
+            routerLink="/student/settings"
+            aria-label="Ajustes"
+            title="Ajustes"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.11H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </a>
+          <button
+            class="btn btn-secondary"
+            type="button"
+            style="padding: 0.48rem 0.75rem; font-size: 0.84rem;"
+            (click)="auth.signOut()"
+          >
+            Salir
+          </button>
         </div>
       </header>
 
@@ -100,7 +137,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
                   aria-label="Eliminar aviso"
                   title="Eliminar aviso"
                   (click)="notifService.deleteNotification(n.id)"
-                  style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444; border-radius: 6px; padding: 0.35rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;"
+                  style="background: var(--alert-error-bg); border: 1px solid var(--alert-error-border); color: var(--danger); border-radius: 6px; padding: 0.35rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;"
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="3 6 5 6 21 6"></polyline>

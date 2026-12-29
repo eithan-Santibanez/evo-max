@@ -79,6 +79,8 @@ import { ChatThreadComponent } from '../../shared/chat-thread/chat-thread.compon
             [myId]="myId()"
             [peerId]="student.id"
             [peerName]="student.full_name"
+            [peerAvatarUrl]="student.avatar_url"
+            peerRoleLabel="Alumno"
             notificationTitle="Nuevo mensaje del entrenador"
           />
         } @else {

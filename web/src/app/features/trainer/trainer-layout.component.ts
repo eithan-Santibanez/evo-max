@@ -3,11 +3,12 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../core/notifications/notification.service';
+import { AvatarComponent } from '../../shared/avatar/avatar.component';
 
 @Component({
   selector: 'app-trainer-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DatePipe, AvatarComponent],
   styles: `
     .shell {
       min-height: 100dvh;
@@ -55,7 +56,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
       color: var(--text);
     }
     .nav a.active {
-      background: rgba(34, 197, 94, 0.14);
+      background: var(--badge-active-bg);
       color: var(--primary);
       border-color: rgba(34, 197, 94, 0.3);
       font-weight: 600;
@@ -123,7 +124,11 @@ import { NotificationService } from '../../core/notifications/notification.servi
         <div>
           <div class="header-top">
             <div class="brand">
-              <div class="brand-badge">EX</div>
+              <app-avatar
+                [name]="auth.profile()?.full_name ?? 'Entrenador'"
+                [avatarUrl]="auth.profile()?.avatar_url"
+                size="sm"
+              />
               <div>
                 <div class="brand-name">EVOX Entrenador</div>
                 <div class="muted" style="font-size: 0.78rem;">{{ auth.profile()?.full_name }}</div>
@@ -137,6 +142,17 @@ import { NotificationService } from '../../core/notifications/notification.servi
                   <span class="badge badge-active">{{ notifService.unreadCount() }}</span>
                 }
               </button>
+              <a
+                class="icon-btn"
+                routerLink="/trainer/settings"
+                aria-label="Ajustes"
+                title="Ajustes"
+              >
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.11H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+              </a>
               <button class="btn btn-secondary" type="button" (click)="auth.signOut()">Salir</button>
             </div>
           </div>
@@ -174,7 +190,7 @@ import { NotificationService } from '../../core/notifications/notification.servi
                       aria-label="Eliminar aviso"
                       title="Eliminar aviso"
                       (click)="notifService.deleteNotification(n.id)"
-                      style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444; border-radius: 6px; padding: 0.3rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;"
+                      style="background: var(--alert-error-bg); border: 1px solid var(--alert-error-border); color: var(--danger); border-radius: 6px; padding: 0.3rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;"
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="3 6 5 6 21 6"></polyline>
@@ -192,6 +208,10 @@ import { NotificationService } from '../../core/notifications/notification.servi
         </div>
 
         <div class="desktop-actions">
+          <a class="btn btn-secondary btn-full" routerLink="/trainer/settings" style="text-decoration: none;">
+            Ajustes y perfil
+          </a>
+
           <button class="btn btn-secondary btn-full" type="button" (click)="toggleNotifications()">
             Avisos
             @if (notifService.unreadCount() > 0) {

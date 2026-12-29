@@ -63,6 +63,11 @@ export const routes: Routes = [
             (m) => m.TrainerMessagesComponent
           ),
       },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/settings/settings.component').then((m) => m.SettingsComponent),
+      },
       { path: '', redirectTo: 'students', pathMatch: 'full' },
     ],
   },
@@ -101,6 +106,11 @@ export const routes: Routes = [
           import('./features/student/student-profile.component').then(
             (m) => m.StudentProfileComponent
           ),
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./features/settings/settings.component').then((m) => m.SettingsComponent),
       },
       { path: '', redirectTo: 'routine', pathMatch: 'full' },
     ],

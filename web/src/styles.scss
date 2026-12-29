@@ -1,15 +1,63 @@
-:root {
+:root,
+[data-theme='intermediate'] {
+  --bg: #1b202b;
+  --surface: #242a38;
+  --surface-2: #2d3546;
+  --border: #3a4459;
+  --text: #f3f5f8;
+  --text-muted: #a6b0c3;
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --nav-glass: rgba(36, 42, 56, 0.94);
+  --badge-active-bg: rgba(34, 197, 94, 0.16);
+  --badge-active-text: #86efac;
+  --badge-pending-bg: rgba(245, 158, 11, 0.16);
+  --badge-pending-text: #fcd34d;
+  --badge-inactive-bg: rgba(239, 68, 68, 0.16);
+  --badge-inactive-text: #fca5a5;
+  --alert-error-bg: rgba(239, 68, 68, 0.14);
+  --alert-error-border: rgba(239, 68, 68, 0.35);
+  --alert-error-text: #fca5a5;
+  --alert-success-bg: rgba(34, 197, 94, 0.14);
+  --alert-success-border: rgba(34, 197, 94, 0.35);
+  --alert-success-text: #86efac;
+  --radius: 12px;
+}
+
+[data-theme='dark'] {
   --bg: #0b0d12;
   --surface: #141821;
   --surface-2: #1c2230;
   --border: #262e40;
   --text: #f3f5f8;
   --text-muted: #9aa3b2;
-  --primary: #22c55e;
-  --primary-hover: #16a34a;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --radius: 12px;
+  --nav-glass: rgba(20, 24, 33, 0.95);
+}
+
+[data-theme='light'] {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #e9eef5;
+  --border: #d0d8e4;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --primary: #16a34a;
+  --primary-hover: #15803d;
+  --nav-glass: rgba(255, 255, 255, 0.94);
+  --badge-active-bg: rgba(22, 163, 74, 0.14);
+  --badge-active-text: #15803d;
+  --badge-pending-bg: rgba(217, 119, 6, 0.14);
+  --badge-pending-text: #b45309;
+  --badge-inactive-bg: rgba(220, 38, 38, 0.12);
+  --badge-inactive-text: #b91c1c;
+  --alert-error-bg: rgba(220, 38, 38, 0.1);
+  --alert-error-border: rgba(220, 38, 38, 0.3);
+  --alert-error-text: #b91c1c;
+  --alert-success-bg: rgba(22, 163, 74, 0.1);
+  --alert-success-border: rgba(22, 163, 74, 0.3);
+  --alert-success-text: #15803d;
 }
 
 *,
@@ -27,6 +75,7 @@ body {
   color: var(--text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 a {
@@ -67,11 +116,12 @@ a:hover {
   height: 36px;
   border-radius: 10px;
   background: var(--primary);
-  color: #06210f;
+  color: #ffffff;
   font-weight: 800;
   display: grid;
   place-items: center;
   letter-spacing: 0.5px;
+  flex-shrink: 0;
 }
 
 .brand-name {
@@ -111,6 +161,11 @@ a:hover {
   border-color: var(--primary);
 }
 
+.field input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -132,7 +187,7 @@ a:hover {
 
 .btn-primary {
   background: var(--primary);
-  color: #05220f;
+  color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -146,9 +201,9 @@ a:hover {
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: var(--alert-error-bg);
+  color: var(--alert-error-text);
+  border: 1px solid var(--alert-error-border);
 }
 
 .btn-full {
@@ -163,15 +218,15 @@ a:hover {
 }
 
 .alert-error {
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: var(--alert-error-bg);
+  border: 1px solid var(--alert-error-border);
+  color: var(--alert-error-text);
 }
 
 .alert-success {
-  background: rgba(34, 197, 94, 0.14);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #86efac;
+  background: var(--alert-success-bg);
+  border: 1px solid var(--alert-success-border);
+  color: var(--alert-success-text);
 }
 
 .muted {
@@ -195,16 +250,37 @@ a:hover {
 }
 
 .badge-active {
-  background: rgba(34, 197, 94, 0.15);
-  color: #86efac;
+  background: var(--badge-active-bg);
+  color: var(--badge-active-text);
 }
 
 .badge-pending {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fcd34d;
+  background: var(--badge-pending-bg);
+  color: var(--badge-pending-text);
 }
 
 .badge-inactive {
-  background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
+  background: var(--badge-inactive-bg);
+  color: var(--badge-inactive-text);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  text-decoration: none;
 }

@@ -9,9 +9,11 @@ import { SupabaseService } from '../supabase/supabase.service';
 export class ChatService {
   private readonly supabase = inject(SupabaseService).client;
 
-  async getActiveTrainers(): Promise<{ id: string; full_name: string }[]> {
+  async getActiveTrainers(): Promise<{ id: string; full_name: string; avatar_url: string | null }[]> {
     const { data } = await this.supabase.rpc('get_active_trainers');
-    return (data as { id: string; full_name: string }[] | null) ?? [];
+    return (
+      (data as { id: string; full_name: string; avatar_url: string | null }[] | null) ?? []
+    );
   }
 
   async getThread(myId: string, peerId: string): Promise<ChatMessage[]> {
