@@ -41,6 +41,7 @@ as $$
 $$;
 
 -- Trigger para crear perfil automáticamente al registrarse en Supabase Auth
+-- Por seguridad, todo registro nuevo inicia siempre como alumno pendiente
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -53,11 +54,8 @@ begin
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'full_name', 'Usuario'),
-    coalesce(new.raw_user_meta_data->>'role', 'student'),
-    case
-      when coalesce(new.raw_user_meta_data->>'role', 'student') = 'trainer' then 'active'
-      else 'pending'
-    end,
+    'student',
+    'pending',
     now()
   );
   return new;
@@ -67,6 +65,42 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Bloquear que un alumno modifique su propio role o status
+create or replace function public.protect_profile_role_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (new.role is distinct from old.role or new.status is distinct from old.status) then
+    if auth.uid() is not null and not public.is_trainer() then
+      raise exception 'Solo un entrenador activo puede modificar rol o estado';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger on_profile_protect_role_status
+  before update on public.profiles
+  for each row execute function public.protect_profile_role_status();
+
+-- RPC segura para que alumnos obtengan solo id y nombre de entrenadores activos
+create or replace function public.get_active_trainers()
+returns table (id uuid, full_name text)
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select p.id, p.full_name
+  from public.profiles p
+  where p.role = 'trainer'
+    and p.status = 'active'
+    and auth.uid() is not null;
+$$;
 
 -- ----------------------------------------------------------------------------
 -- 2. BIBLIOTECA DE EJERCICIOS
@@ -200,15 +234,12 @@ alter table public.notifications enable row level security;
 -- PROFILES
 create policy "Ver propio perfil o entrenador ve todos"
   on public.profiles for select
-  using (
-    auth.uid() = id
-    or public.is_trainer()
-    or (role = 'trainer' and status = 'active')
-  );
+  using (auth.uid() = id or public.is_trainer());
 
 create policy "Actualizar propio perfil o entrenador actualiza cualquiera"
   on public.profiles for update
-  using (auth.uid() = id or public.is_trainer());
+  using (auth.uid() = id or public.is_trainer())
+  with check (auth.uid() = id or public.is_trainer());
 
 -- EXERCISES (todos los usuarios autenticados ven, solo entrenador edita)
 create policy "Usuarios autenticados leen ejercicios"
@@ -269,14 +300,52 @@ create policy "Alumno registra sus entrenamientos"
   on public.workout_logs for insert
   with check (student_id = auth.uid());
 
-create policy "Alumno actualiza/elimina sus entrenamientos"
+create policy "Alumno actualiza sus entrenamientos"
   on public.workout_logs for update
+  using (student_id = auth.uid())
+  with check (student_id = auth.uid());
+
+create policy "Alumno elimina sus entrenamientos"
+  on public.workout_logs for delete
   using (student_id = auth.uid());
 
-create policy "Alumno ve y registra sus series"
-  on public.workout_set_logs for all
+create policy "Alumno o entrenador ven series"
+  on public.workout_set_logs for select
   using (
     public.is_trainer() or exists (
+      select 1 from public.workout_logs wl
+      where wl.id = workout_log_id and wl.student_id = auth.uid()
+    )
+  );
+
+create policy "Alumno registra series en sus entrenamientos"
+  on public.workout_set_logs for insert
+  with check (
+    exists (
+      select 1 from public.workout_logs wl
+      where wl.id = workout_log_id and wl.student_id = auth.uid()
+    )
+  );
+
+create policy "Alumno actualiza series en sus entrenamientos"
+  on public.workout_set_logs for update
+  using (
+    exists (
+      select 1 from public.workout_logs wl
+      where wl.id = workout_log_id and wl.student_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workout_logs wl
+      where wl.id = workout_log_id and wl.student_id = auth.uid()
+    )
+  );
+
+create policy "Alumno elimina series en sus entrenamientos"
+  on public.workout_set_logs for delete
+  using (
+    exists (
       select 1 from public.workout_logs wl
       where wl.id = workout_log_id and wl.student_id = auth.uid()
     )
@@ -321,9 +390,17 @@ create policy "Marcar propias notificaciones como leídas"
   on public.notifications for update
   using (user_id = auth.uid());
 
-create policy "Insertar notificaciones autenticadas"
+create policy "Insertar notificaciones permitidas"
   on public.notifications for insert
-  with check (auth.role() = 'authenticated');
+  with check (
+    public.is_trainer()
+    or exists (
+      select 1 from public.profiles p
+      where p.id = user_id
+        and p.role = 'trainer'
+        and p.status = 'active'
+    )
+  );
 
 -- Eliminar propia cuenta y todos los datos personales (Ley 21.719)
 create or replace function public.delete_my_account()

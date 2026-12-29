@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { RealtimeChannel } from '@supabase/supabase-js';
 import { AuthService } from '../auth/auth.service';
 import { AppNotification } from '../models/training.model';
@@ -19,10 +19,20 @@ export class NotificationService implements OnDestroy {
   private channel: RealtimeChannel | null = null;
   private subscribedUserId: string | null = null;
 
+  constructor() {
+    effect(() => {
+      const userId = this.auth.session()?.user.id ?? null;
+      if (!userId) {
+        this.reset();
+      }
+    });
+  }
+
   async init(): Promise<void> {
     const userId = this.auth.session()?.user.id;
     if (!userId || this.subscribedUserId === userId) return;
 
+    this.reset();
     this.subscribedUserId = userId;
     await this.load();
 
@@ -71,9 +81,16 @@ export class NotificationService implements OnDestroy {
     this.notifications.update((list) => list.map((n) => ({ ...n, is_read: true })));
   }
 
-  ngOnDestroy(): void {
+  reset(): void {
     if (this.channel) {
       this.supabase.removeChannel(this.channel);
+      this.channel = null;
     }
+    this.subscribedUserId = null;
+    this.notifications.set([]);
+  }
+
+  ngOnDestroy(): void {
+    this.reset();
   }
 }

@@ -123,14 +123,9 @@ export class StudentChatComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.myId = this.auth.session()?.user.id ?? '';
-    const { data: trainers } = await this.supabase
-      .from('profiles')
-      .select('id, full_name')
-      .eq('role', 'trainer')
-      .eq('status', 'active')
-      .limit(1);
+    const { data: trainers } = await this.supabase.rpc('get_active_trainers');
 
-    const trainer = trainers?.[0];
+    const trainer = (trainers as { id: string; full_name: string }[] | null)?.[0];
     if (trainer) {
       this.trainerId = trainer.id;
       this.trainerName = trainer.full_name;
