@@ -390,6 +390,10 @@ create policy "Marcar propias notificaciones como leídas"
   on public.notifications for update
   using (user_id = auth.uid());
 
+create policy "Eliminar propias notificaciones"
+  on public.notifications for delete
+  using (user_id = auth.uid());
+
 create policy "Insertar notificaciones permitidas"
   on public.notifications for insert
   with check (

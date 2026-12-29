@@ -75,19 +75,73 @@ interface SetDraft {
     }
     .set-row {
       display: grid;
-      grid-template-columns: 70px 1fr 1fr;
-      gap: 0.5rem;
+      grid-template-columns: 36px 1fr 1fr;
+      gap: 0.55rem;
       align-items: center;
-      margin-top: 0.5rem;
+      margin-top: 0.55rem;
     }
-    .set-row input {
-      width: 100%;
-      padding: 0.48rem 0.65rem;
-      border-radius: 6px;
-      border: 1px solid var(--border);
+    .stepper {
+      display: flex;
+      align-items: center;
       background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .stepper-btn {
+      width: 36px;
+      height: 38px;
+      border: 0;
+      background: transparent;
       color: var(--text);
-      font-size: 0.88rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      transition: background 0.12s ease;
+    }
+    .stepper-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .stepper-btn:active {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--primary);
+    }
+    .stepper input {
+      width: 100%;
+      min-width: 0;
+      height: 38px;
+      border: 0;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 600;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .stepper input::-webkit-outer-spin-button,
+    .stepper input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    @media (max-width: 480px) {
+      .set-row {
+        grid-template-columns: 28px 1fr 1fr;
+        gap: 0.4rem;
+      }
+      .stepper-btn {
+        width: 30px;
+        height: 36px;
+      }
+      .stepper input {
+        height: 36px;
+        font-size: 0.86rem;
+      }
     }
   `,
   template: `
@@ -161,9 +215,58 @@ interface SetDraft {
                   </div>
                   @for (s of setsByExercise[ex.exercise_id]; track s.set_number) {
                     <div class="set-row">
-                      <span class="muted" style="font-size: 0.85rem;">#{{ s.set_number }}</span>
-                      <input type="number" min="0" [(ngModel)]="s.reps_done" />
-                      <input type="number" min="0" step="0.5" [(ngModel)]="s.weight_kg" />
+                      <span class="muted" style="font-size: 0.85rem; font-weight: 600;">
+                        #{{ s.set_number }}
+                      </span>
+                      <div class="stepper">
+                        <button
+                          type="button"
+                          class="stepper-btn"
+                          aria-label="Restar repetición"
+                          (click)="adjustSet(s, 'reps_done', -1)"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          inputmode="numeric"
+                          min="0"
+                          [(ngModel)]="s.reps_done"
+                        />
+                        <button
+                          type="button"
+                          class="stepper-btn"
+                          aria-label="Sumar repetición"
+                          (click)="adjustSet(s, 'reps_done', 1)"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <div class="stepper">
+                        <button
+                          type="button"
+                          class="stepper-btn"
+                          aria-label="Restar carga"
+                          (click)="adjustSet(s, 'weight_kg', -2.5)"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          inputmode="decimal"
+                          min="0"
+                          step="0.5"
+                          [(ngModel)]="s.weight_kg"
+                        />
+                        <button
+                          type="button"
+                          class="stepper-btn"
+                          aria-label="Sumar carga"
+                          (click)="adjustSet(s, 'weight_kg', 2.5)"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
                   }
                 </div>
@@ -171,7 +274,31 @@ interface SetDraft {
 
               <div class="field" style="margin-top: 0.75rem;">
                 <label>Duración aproximada (minutos)</label>
-                <input type="number" min="1" [(ngModel)]="sessionDuration" placeholder="Ej. 50" />
+                <div class="stepper" style="max-width: 190px;">
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    aria-label="Restar 5 minutos"
+                    (click)="adjustDuration(-5)"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    inputmode="numeric"
+                    min="1"
+                    [(ngModel)]="sessionDuration"
+                    placeholder="45"
+                  />
+                  <button
+                    type="button"
+                    class="stepper-btn"
+                    aria-label="Sumar 5 minutos"
+                    (click)="adjustDuration(5)"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
 
               <div class="field">
@@ -372,6 +499,17 @@ export class StudentRoutineComponent implements OnInit {
     this.successMsg.set(null);
     this.errorMsg.set(null);
     this.loggingMode.set(true);
+  }
+
+  adjustSet(set: SetDraft, field: 'reps_done' | 'weight_kg', delta: number): void {
+    const current = Number(set[field]) || 0;
+    const next = Math.max(0, Math.round((current + delta) * 10) / 10);
+    set[field] = next;
+  }
+
+  adjustDuration(delta: number): void {
+    const current = Number(this.sessionDuration) || 0;
+    this.sessionDuration = Math.max(5, current + delta);
   }
 
   async saveWorkout(): Promise<void> {

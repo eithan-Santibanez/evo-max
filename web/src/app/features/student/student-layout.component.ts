@@ -83,14 +83,33 @@ import { NotificationService } from '../../core/notifications/notification.servi
             <span class="muted">Sin avisos recientes.</span>
           } @else {
             @for (n of notifService.notifications(); track n.id) {
-              <div style="padding: 0.45rem 0; border-bottom: 1px solid var(--border);">
-                <div style="font-weight: 600;">{{ n.title }}</div>
-                @if (n.body) {
-                  <div class="muted">{{ n.body }}</div>
-                }
-                <div class="muted" style="font-size: 0.72rem;">
-                  {{ n.created_at | date: 'dd/MM HH:mm' }}
+              <div
+                style="padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: start; gap: 0.65rem;"
+              >
+                <div style="flex: 1;">
+                  <div style="font-weight: 600;">{{ n.title }}</div>
+                  @if (n.body) {
+                    <div class="muted">{{ n.body }}</div>
+                  }
+                  <div class="muted" style="font-size: 0.72rem;">
+                    {{ n.created_at | date: 'dd/MM HH:mm' }}
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  aria-label="Eliminar aviso"
+                  title="Eliminar aviso"
+                  (click)="notifService.deleteNotification(n.id)"
+                  style="background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444; border-radius: 6px; padding: 0.35rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                    <path d="M10 11v6"></path>
+                    <path d="M14 11v6"></path>
+                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                  </svg>
+                </button>
               </div>
             }
           }

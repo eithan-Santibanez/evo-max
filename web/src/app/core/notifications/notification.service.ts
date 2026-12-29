@@ -81,6 +81,21 @@ export class NotificationService implements OnDestroy {
     this.notifications.update((list) => list.map((n) => ({ ...n, is_read: true })));
   }
 
+  async deleteNotification(id: string): Promise<void> {
+    const userId = this.auth.session()?.user.id;
+    if (!userId) return;
+
+    const { error } = await this.supabase
+      .from('notifications')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId);
+
+    if (!error) {
+      this.notifications.update((list) => list.filter((n) => n.id !== id));
+    }
+  }
+
   reset(): void {
     if (this.channel) {
       this.supabase.removeChannel(this.channel);
