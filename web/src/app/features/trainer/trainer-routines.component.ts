@@ -1,9 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService } from '../../core/auth/auth.service';
 import { Profile } from '../../core/models/profile.model';
 import { Exercise, Routine } from '../../core/models/training.model';
-import { SupabaseService } from '../../core/supabase/supabase.service';
+import { ExercisesService } from '../../core/services/exercises.service';
+import { RoutinesService } from '../../core/services/routines.service';
+import { StudentsService } from '../../core/services/students.service';
 
 interface DraftExercise {
   exercise_id: string;
@@ -297,8 +298,9 @@ interface DraftDay {
   `,
 })
 export class TrainerRoutinesComponent implements OnInit {
-  private readonly supabase = inject(SupabaseService).client;
-  private readonly auth = inject(AuthService);
+  private readonly routinesService = inject(RoutinesService);
+  private readonly studentsService = inject(StudentsService);
+  private readonly exercisesService = inject(ExercisesService);
 
   readonly routines = signal<Routine[]>([]);
   readonly students = signal<Profile[]>([]);
@@ -324,50 +326,26 @@ export class TrainerRoutinesComponent implements OnInit {
   }
 
   async loadCatalogs(): Promise<void> {
-    const [{ data: studentsData }, { data: exData }] = await Promise.all([
-      this.supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'student')
-        .order('full_name', { ascending: true }),
-      this.supabase.from('exercises').select('*').order('name', { ascending: true }),
+    const [studentsRes, exRes] = await Promise.all([
+      this.studentsService.list(),
+      this.exercisesService.list(),
     ]);
 
-    this.students.set((studentsData ?? []) as Profile[]);
-    this.exercises.set((exData ?? []) as Exercise[]);
+    this.students.set(studentsRes.data);
+    this.exercises.set(exRes.data);
   }
 
   async loadRoutines(): Promise<void> {
     this.loading.set(true);
     this.errorMsg.set(null);
-    const { data, error } = await this.supabase
-      .from('routines')
-      .select(
-        `
-        *,
-        student:profiles!routines_student_id_fkey(id, full_name, email),
-        routine_days(
-          *,
-          routine_exercises(
-            *,
-            exercise:exercises(*)
-          )
-        )
-      `
-      )
-      .order('created_at', { ascending: false });
+    const { data, error } = await this.routinesService.listAll();
 
     this.loading.set(false);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
-
-    const list = ((data ?? []) as Routine[]).map((r) => ({
-      ...r,
-      routine_days: [...(r.routine_days ?? [])].sort((a, b) => a.day_number - b.day_number),
-    }));
-    this.routines.set(list);
+    this.routines.set(data);
   }
 
   toggleBuilder(): void {
@@ -437,75 +415,19 @@ export class TrainerRoutinesComponent implements OnInit {
     this.saving.set(true);
     this.errorMsg.set(null);
 
-    const isTemplate = !this.draftStudentId;
-    const { data: createdRoutine, error: rError } = await this.supabase
-      .from('routines')
-      .insert({
-        title: this.draftTitle.trim(),
-        goal: this.draftGoal.trim() || null,
-        student_id: this.draftStudentId || null,
-        trainer_id: this.auth.session()?.user.id ?? null,
-        is_template: isTemplate,
-        is_active: true,
-      })
-      .select()
-      .single();
+    const { error } = await this.routinesService.createWithDays(
+      this.draftTitle.trim(),
+      this.draftGoal.trim() || null,
+      this.draftStudentId || null,
+      days
+    );
 
-    if (rError || !createdRoutine) {
-      this.saving.set(false);
-      this.errorMsg.set(rError?.message ?? 'Error al crear la rutina.');
+    this.saving.set(false);
+    if (error) {
+      this.errorMsg.set(error);
       return;
     }
 
-    for (let i = 0; i < days.length; i++) {
-      const day = days[i];
-      const { data: createdDay, error: dError } = await this.supabase
-        .from('routine_days')
-        .insert({
-          routine_id: createdRoutine.id,
-          day_number: i + 1,
-          name: day.name.trim() || `Día ${i + 1}`,
-          notes: day.notes.trim() || null,
-        })
-        .select()
-        .single();
-
-      if (dError || !createdDay) {
-        this.saving.set(false);
-        this.errorMsg.set(dError?.message ?? 'Error al crear día de rutina.');
-        return;
-      }
-
-      if (day.exercises.length > 0) {
-        const rows = day.exercises.map((ex, idx) => ({
-          routine_day_id: createdDay.id,
-          exercise_id: ex.exercise_id,
-          order_index: idx + 1,
-          target_sets: ex.target_sets || 3,
-          target_reps: ex.target_reps || '10-12',
-          target_weight_kg: ex.target_weight_kg,
-          rest_seconds: ex.rest_seconds || 90,
-          notes: ex.notes.trim() || null,
-        }));
-        const { error: exError } = await this.supabase.from('routine_exercises').insert(rows);
-        if (exError) {
-          this.saving.set(false);
-          this.errorMsg.set(exError.message);
-          return;
-        }
-      }
-    }
-
-    if (this.draftStudentId) {
-      await this.supabase.from('notifications').insert({
-        user_id: this.draftStudentId,
-        title: 'Nueva rutina asignada',
-        body: `Tu entrenador te asignó la rutina "${this.draftTitle.trim()}".`,
-        type: 'routine',
-      });
-    }
-
-    this.saving.set(false);
     this.draftTitle = '';
     this.draftGoal = '';
     this.draftStudentId = '';
@@ -517,13 +439,10 @@ export class TrainerRoutinesComponent implements OnInit {
 
   async toggleActive(r: Routine): Promise<void> {
     const next = !r.is_active;
-    const { error } = await this.supabase
-      .from('routines')
-      .update({ is_active: next, updated_at: new Date().toISOString() })
-      .eq('id', r.id);
+    const { error } = await this.routinesService.toggleActive(r.id, next);
 
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
     this.routines.update((list) =>
@@ -540,54 +459,32 @@ export class TrainerRoutinesComponent implements OnInit {
     const targetStudent = this.duplicateTargetStudentId || null;
     this.saving.set(true);
 
-    const { data: newR, error: rErr } = await this.supabase
-      .from('routines')
-      .insert({
-        title: `${r.title} (copia)`,
-        goal: r.goal,
-        student_id: targetStudent,
-        trainer_id: this.auth.session()?.user.id ?? null,
-        is_template: !targetStudent,
-        is_active: true,
-      })
-      .select()
-      .single();
+    const daysPayload = (r.routine_days ?? []).map((day) => ({
+      name: day.name,
+      notes: day.notes ?? '',
+      exercises: (day.routine_exercises ?? []).map((ex) => ({
+        exercise_id: ex.exercise_id,
+        target_sets: ex.target_sets,
+        target_reps: ex.target_reps,
+        target_weight_kg: ex.target_weight_kg,
+        rest_seconds: ex.rest_seconds ?? 90,
+        notes: ex.notes ?? '',
+      })),
+    }));
 
-    if (rErr || !newR) {
-      this.saving.set(false);
-      this.errorMsg.set(rErr?.message ?? 'Error al duplicar rutina.');
+    const { error } = await this.routinesService.createWithDays(
+      `${r.title} (copia)`,
+      r.goal,
+      targetStudent,
+      daysPayload
+    );
+
+    this.saving.set(false);
+    if (error) {
+      this.errorMsg.set(error);
       return;
     }
 
-    for (const day of r.routine_days ?? []) {
-      const { data: newDay } = await this.supabase
-        .from('routine_days')
-        .insert({
-          routine_id: newR.id,
-          day_number: day.day_number,
-          name: day.name,
-          notes: day.notes,
-        })
-        .select()
-        .single();
-
-      if (newDay && day.routine_exercises?.length) {
-        await this.supabase.from('routine_exercises').insert(
-          day.routine_exercises.map((ex) => ({
-            routine_day_id: newDay.id,
-            exercise_id: ex.exercise_id,
-            order_index: ex.order_index,
-            target_sets: ex.target_sets,
-            target_reps: ex.target_reps,
-            target_weight_kg: ex.target_weight_kg,
-            rest_seconds: ex.rest_seconds,
-            notes: ex.notes,
-          }))
-        );
-      }
-    }
-
-    this.saving.set(false);
     this.duplicatingId.set(null);
     this.successMsg.set('Rutina duplicada correctamente.');
     await this.loadRoutines();
@@ -595,9 +492,9 @@ export class TrainerRoutinesComponent implements OnInit {
 
   async deleteRoutine(r: Routine): Promise<void> {
     this.confirmDeleteId.set(null);
-    const { error } = await this.supabase.from('routines').delete().eq('id', r.id);
+    const { error } = await this.routinesService.remove(r.id);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
     this.routines.update((list) => list.filter((item) => item.id !== r.id));

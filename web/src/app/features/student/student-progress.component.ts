@@ -3,7 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { BodyMeasurement } from '../../core/models/training.model';
-import { SupabaseService } from '../../core/supabase/supabase.service';
+import { MeasurementsService } from '../../core/services/measurements.service';
 
 @Component({
   selector: 'app-student-progress',
@@ -176,7 +176,7 @@ import { SupabaseService } from '../../core/supabase/supabase.service';
 })
 export class StudentProgressComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly supabase = inject(SupabaseService).client;
+  private readonly measurementsService = inject(MeasurementsService);
   private readonly auth = inject(AuthService);
 
   readonly measurements = signal<BodyMeasurement[]>([]);
@@ -236,18 +236,14 @@ export class StudentProgressComponent implements OnInit {
     }
 
     this.loading.set(true);
-    const { data, error } = await this.supabase
-      .from('body_measurements')
-      .select('*')
-      .eq('student_id', userId)
-      .order('measured_at', { ascending: false });
+    const { data, error } = await this.measurementsService.listByStudent(userId);
 
     this.loading.set(false);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
-    this.measurements.set((data ?? []) as BodyMeasurement[]);
+    this.measurements.set(data);
   }
 
   async save(): Promise<void> {
@@ -270,7 +266,7 @@ export class StudentProgressComponent implements OnInit {
     this.saving.set(true);
     this.errorMsg.set(null);
 
-    const { error } = await this.supabase.from('body_measurements').insert({
+    const { error } = await this.measurementsService.create({
       student_id: userId,
       measured_at: v.measured_at || new Date().toISOString().slice(0, 10),
       weight_kg: v.weight_kg,
@@ -284,7 +280,7 @@ export class StudentProgressComponent implements OnInit {
 
     this.saving.set(false);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
 
@@ -303,9 +299,9 @@ export class StudentProgressComponent implements OnInit {
   }
 
   async remove(id: string): Promise<void> {
-    const { error } = await this.supabase.from('body_measurements').delete().eq('id', id);
+    const { error } = await this.measurementsService.remove(id);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
     this.measurements.update((list) => list.filter((m) => m.id !== id));

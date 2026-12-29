@@ -1,8 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthService } from '../../core/auth/auth.service';
+import { ExercisesService } from '../../core/services/exercises.service';
 import { Exercise, MUSCLE_GROUPS } from '../../core/models/training.model';
-import { SupabaseService } from '../../core/supabase/supabase.service';
 import { SafeUrlPipe } from '../../core/utils/safe-url.pipe';
 import { getYouTubeEmbedUrl } from '../../core/utils/youtube.util';
 
@@ -220,8 +219,7 @@ import { getYouTubeEmbedUrl } from '../../core/utils/youtube.util';
 })
 export class TrainerExercisesComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
-  private readonly supabase = inject(SupabaseService).client;
-  private readonly auth = inject(AuthService);
+  private readonly exercisesService = inject(ExercisesService);
 
   readonly muscleGroups = MUSCLE_GROUPS;
   readonly exercises = signal<Exercise[]>([]);
@@ -270,17 +268,14 @@ export class TrainerExercisesComponent implements OnInit {
   async loadExercises(): Promise<void> {
     this.loading.set(true);
     this.errorMsg.set(null);
-    const { data, error } = await this.supabase
-      .from('exercises')
-      .select('*')
-      .order('name', { ascending: true });
+    const { data, error } = await this.exercisesService.list();
 
     this.loading.set(false);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
-    this.exercises.set((data ?? []) as Exercise[]);
+    this.exercises.set(data);
   }
 
   openNew(): void {
@@ -328,27 +323,17 @@ export class TrainerExercisesComponent implements OnInit {
       muscle_group: raw.muscle_group,
       youtube_url: raw.youtube_url.trim() || null,
       description: raw.description.trim() || null,
-      updated_at: new Date().toISOString(),
     };
 
     const id = this.editingId();
-    if (id) {
-      const { error } = await this.supabase.from('exercises').update(payload).eq('id', id);
-      this.saving.set(false);
-      if (error) {
-        this.errorMsg.set(error.message);
-        return;
-      }
-    } else {
-      const { error } = await this.supabase.from('exercises').insert({
-        ...payload,
-        created_by: this.auth.session()?.user.id ?? null,
-      });
-      this.saving.set(false);
-      if (error) {
-        this.errorMsg.set(error.message);
-        return;
-      }
+    const { error } = id
+      ? await this.exercisesService.update(id, payload)
+      : await this.exercisesService.create(payload);
+
+    this.saving.set(false);
+    if (error) {
+      this.errorMsg.set(error);
+      return;
     }
 
     this.cancelForm();
@@ -357,7 +342,7 @@ export class TrainerExercisesComponent implements OnInit {
 
   async remove(ex: Exercise): Promise<void> {
     this.confirmDeleteId.set(null);
-    const { error } = await this.supabase.from('exercises').delete().eq('id', ex.id);
+    const { error } = await this.exercisesService.remove(ex.id);
     if (error) {
       this.errorMsg.set(
         'No se puede eliminar si ya está asignado a una rutina. Quítalo de las rutinas primero.'

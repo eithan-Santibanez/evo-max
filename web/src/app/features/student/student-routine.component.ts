@@ -3,7 +3,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
 import { Routine, RoutineDay, WorkoutLog } from '../../core/models/training.model';
-import { SupabaseService } from '../../core/supabase/supabase.service';
+import { RoutinesService } from '../../core/services/routines.service';
+import { WorkoutsService } from '../../core/services/workouts.service';
 import { SafeUrlPipe } from '../../core/utils/safe-url.pipe';
 import { getYouTubeEmbedUrl } from '../../core/utils/youtube.util';
 
@@ -290,7 +291,8 @@ interface SetDraft {
   `,
 })
 export class StudentRoutineComponent implements OnInit {
-  private readonly supabase = inject(SupabaseService).client;
+  private readonly routinesService = inject(RoutinesService);
+  private readonly workoutsService = inject(WorkoutsService);
   private readonly auth = inject(AuthService);
 
   readonly activeRoutine = signal<Routine | null>(null);
@@ -381,51 +383,22 @@ export class StudentRoutineComponent implements OnInit {
     this.savingWorkout.set(true);
     this.errorMsg.set(null);
 
-    const { data: logRow, error: logErr } = await this.supabase
-      .from('workout_logs')
-      .insert({
-        student_id: userId,
-        routine_day_id: day.id,
-        duration_minutes: this.sessionDuration,
-        notes: this.sessionNotes.trim() || null,
-      })
-      .select()
-      .single();
+    const { error } = await this.workoutsService.logSession({
+      studentId: userId,
+      routineDayId: day.id,
+      dayName: day.name,
+      trainerId: routine?.trainer_id ?? null,
+      durationMinutes: this.sessionDuration,
+      notes: this.sessionNotes.trim() || null,
+      sets: this.draftSets,
+    });
 
-    if (logErr || !logRow) {
-      this.savingWorkout.set(false);
-      this.errorMsg.set(logErr?.message ?? 'Error al guardar el entrenamiento.');
+    this.savingWorkout.set(false);
+    if (error) {
+      this.errorMsg.set(error);
       return;
     }
 
-    if (this.draftSets.length > 0) {
-      const { error: setsErr } = await this.supabase.from('workout_set_logs').insert(
-        this.draftSets.map((s) => ({
-          workout_log_id: logRow.id,
-          exercise_id: s.exercise_id,
-          set_number: s.set_number,
-          reps_done: Number(s.reps_done) || 0,
-          weight_kg: Number(s.weight_kg) || 0,
-        }))
-      );
-
-      if (setsErr) {
-        this.savingWorkout.set(false);
-        this.errorMsg.set(setsErr.message);
-        return;
-      }
-    }
-
-    if (routine?.trainer_id) {
-      await this.supabase.from('notifications').insert({
-        user_id: routine.trainer_id,
-        title: 'Entrenamiento completado',
-        body: `${this.auth.profile()?.full_name ?? 'Un alumno'} completó "${day.name}".`,
-        type: 'workout',
-      });
-    }
-
-    this.savingWorkout.set(false);
     this.loggingMode.set(false);
     this.successMsg.set('¡Entrenamiento guardado! Excelente trabajo.');
     await this.loadRecentLogs(userId);
@@ -438,44 +411,21 @@ export class StudentRoutineComponent implements OnInit {
       return;
     }
 
-    const [{ data, error }] = await Promise.all([
-      this.supabase
-        .from('routines')
-        .select(
-          `
-          *,
-          routine_days(
-            *,
-            routine_exercises(
-              *,
-              exercise:exercises(*)
-            )
-          )
-        `
-        )
-        .eq('student_id', userId)
-        .eq('is_active', true)
-        .order('created_at', { ascending: false })
-        .limit(1),
+    const [routineRes] = await Promise.all([
+      this.routinesService.getActiveForStudent(userId),
       this.loadRecentLogs(userId),
     ]);
 
     this.loading.set(false);
-    if (error) {
-      this.errorMsg.set(error.message);
+    if (routineRes.error) {
+      this.errorMsg.set(routineRes.error);
       return;
     }
-    this.activeRoutine.set((data?.[0] as Routine) ?? null);
+    this.activeRoutine.set(routineRes.data);
   }
 
   private async loadRecentLogs(userId: string): Promise<void> {
-    const { data } = await this.supabase
-      .from('workout_logs')
-      .select('*, routine_day:routine_days(id, name), workout_set_logs(id)')
-      .eq('student_id', userId)
-      .order('performed_at', { ascending: false })
-      .limit(5);
-
-    this.recentLogs.set((data ?? []) as WorkoutLog[]);
+    const logs = await this.workoutsService.listRecent(userId, 5);
+    this.recentLogs.set(logs);
   }
 }

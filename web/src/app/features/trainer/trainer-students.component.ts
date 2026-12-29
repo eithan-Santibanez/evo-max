@@ -2,7 +2,9 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Profile, UserStatus } from '../../core/models/profile.model';
 import { BodyMeasurement, WorkoutLog } from '../../core/models/training.model';
-import { SupabaseService } from '../../core/supabase/supabase.service';
+import { MeasurementsService } from '../../core/services/measurements.service';
+import { StudentsService } from '../../core/services/students.service';
+import { WorkoutsService } from '../../core/services/workouts.service';
 
 @Component({
   selector: 'app-trainer-students',
@@ -138,7 +140,9 @@ import { SupabaseService } from '../../core/supabase/supabase.service';
   `,
 })
 export class TrainerStudentsComponent implements OnInit {
-  private readonly supabase = inject(SupabaseService).client;
+  private readonly studentsService = inject(StudentsService);
+  private readonly workoutsService = inject(WorkoutsService);
+  private readonly measurementsService = inject(MeasurementsService);
 
   readonly students = signal<Profile[]>([]);
   readonly loading = signal(true);
@@ -156,28 +160,21 @@ export class TrainerStudentsComponent implements OnInit {
   async loadStudents(): Promise<void> {
     this.loading.set(true);
     this.errorMsg.set(null);
-    const { data, error } = await this.supabase
-      .from('profiles')
-      .select('*')
-      .eq('role', 'student')
-      .order('created_at', { ascending: false });
+    const { data, error } = await this.studentsService.list();
 
     this.loading.set(false);
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
-    this.students.set((data ?? []) as Profile[]);
+    this.students.set(data);
   }
 
   async updateStatus(studentId: string, status: UserStatus): Promise<void> {
-    const { error } = await this.supabase
-      .from('profiles')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', studentId);
+    const { error } = await this.studentsService.updateStatus(studentId, status);
 
     if (error) {
-      this.errorMsg.set(error.message);
+      this.errorMsg.set(error);
       return;
     }
 
@@ -195,23 +192,13 @@ export class TrainerStudentsComponent implements OnInit {
     this.selectedStudentId.set(studentId);
     this.loadingProgress.set(true);
 
-    const [{ data: logs }, { data: measures }] = await Promise.all([
-      this.supabase
-        .from('workout_logs')
-        .select('*, routine_day:routine_days(id, name), workout_set_logs(id)')
-        .eq('student_id', studentId)
-        .order('performed_at', { ascending: false })
-        .limit(5),
-      this.supabase
-        .from('body_measurements')
-        .select('*')
-        .eq('student_id', studentId)
-        .order('measured_at', { ascending: false })
-        .limit(5),
+    const [logs, measuresRes] = await Promise.all([
+      this.workoutsService.listRecent(studentId, 5),
+      this.measurementsService.listByStudent(studentId, 5),
     ]);
 
-    this.studentLogs.set((logs ?? []) as WorkoutLog[]);
-    this.studentMeasurements.set((measures ?? []) as BodyMeasurement[]);
+    this.studentLogs.set(logs);
+    this.studentMeasurements.set(measuresRes.data);
     this.loadingProgress.set(false);
   }
 }

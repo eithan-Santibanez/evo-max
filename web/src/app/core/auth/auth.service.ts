@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Session } from '@supabase/supabase-js';
 import { SupabaseService } from '../supabase/supabase.service';
 import { Profile } from '../models/profile.model';
+import { environment } from '../../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
@@ -103,7 +104,7 @@ export class AuthService {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${environment.publicAppUrl}/login`,
         data: {
           full_name: fullName,
           role: 'student',
@@ -126,7 +127,7 @@ export class AuthService {
 
   async resetPassword(email: string): Promise<{ error: string | null }> {
     const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${environment.publicAppUrl}/reset-password`,
     });
     return { error: error ? error.message : null };
   }

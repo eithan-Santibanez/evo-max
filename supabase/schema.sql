@@ -417,6 +417,94 @@ begin
 end;
 $$;
 
+-- Crear rutina completa con días y ejercicios de forma atómica (transaccional)
+create or replace function public.create_routine_with_days(
+  p_title text,
+  p_goal text,
+  p_student_id uuid,
+  p_days jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_routine_id uuid;
+  v_day jsonb;
+  v_day_id uuid;
+  v_ex jsonb;
+  v_day_idx int := 0;
+  v_ex_idx int;
+begin
+  if not public.is_trainer() then
+    raise exception 'Solo un entrenador activo puede crear rutinas';
+  end if;
+
+  insert into public.routines (title, goal, student_id, trainer_id, is_template, is_active)
+  values (
+    trim(p_title),
+    nullif(trim(coalesce(p_goal, '')), ''),
+    p_student_id,
+    auth.uid(),
+    p_student_id is null,
+    true
+  )
+  returning id into v_routine_id;
+
+  for v_day in select * from jsonb_array_elements(coalesce(p_days, '[]'::jsonb))
+  loop
+    v_day_idx := v_day_idx + 1;
+    insert into public.routine_days (routine_id, day_number, name, notes)
+    values (
+      v_routine_id,
+      v_day_idx,
+      coalesce(nullif(trim(v_day->>'name'), ''), 'Día ' || v_day_idx),
+      nullif(trim(coalesce(v_day->>'notes', '')), '')
+    )
+    returning id into v_day_id;
+
+    v_ex_idx := 0;
+    for v_ex in select * from jsonb_array_elements(coalesce(v_day->'exercises', '[]'::jsonb))
+    loop
+      v_ex_idx := v_ex_idx + 1;
+      insert into public.routine_exercises (
+        routine_day_id,
+        exercise_id,
+        order_index,
+        target_sets,
+        target_reps,
+        target_weight_kg,
+        rest_seconds,
+        notes
+      )
+      values (
+        v_day_id,
+        (v_ex->>'exercise_id')::uuid,
+        v_ex_idx,
+        coalesce((v_ex->>'target_sets')::int, 3),
+        coalesce(nullif(v_ex->>'target_reps', ''), '10-12'),
+        nullif(v_ex->>'target_weight_kg', '')::numeric,
+        coalesce((v_ex->>'rest_seconds')::int, 90),
+        nullif(trim(coalesce(v_ex->>'notes', '')), '')
+      );
+    end loop;
+  end loop;
+
+  if p_student_id is not null then
+    insert into public.notifications (user_id, title, body, type)
+    values (
+      p_student_id,
+      'Nueva rutina asignada',
+      'Tu entrenador te asignó la rutina "' || trim(p_title) || '".',
+      'routine'
+    );
+  end if;
+
+  return v_routine_id;
+end;
+$$;
+
 -- ============================================================================
 -- ÍNDICES RECOMENDADOS
 -- ============================================================================
